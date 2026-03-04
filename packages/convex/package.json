@@ -1,0 +1,25 @@
+{
+  "name": "@repo/convex",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Convex backend - shared database and functions",
+  "keywords": [],
+  "license": "ISC",
+  "author": "",
+  "exports": {
+    ".": {
+      "types": "./convex/_generated/api.d.ts",
+      "import": "./convex/_generated/api.js"
+    }
+  },
+  "scripts": {
+    "dev": "convex dev",
+    "deploy": "convex deploy",
+    "codegen": "bunx convex codegen",
+    "typecheck-go": "tsgo --noEmit"
+  },
+  "dependencies": {
+    "convex": "catalog:"
+  }
+}

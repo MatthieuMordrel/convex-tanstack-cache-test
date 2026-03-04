@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+.output/
+*.tsbuildinfo
+
+# Generated JS files (TypeScript source only)
+apps/**/*.js
+packages/**/*.js
+!packages/convex/convex/_generated/**
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Convex
+.convex/
+
+# Turbo
+.turbo/
+
+# Testing
+coverage/

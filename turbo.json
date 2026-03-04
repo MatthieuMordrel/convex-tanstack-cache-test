@@ -1,0 +1,15 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "codegen": {
+      "cache": false,
+      "outputs": ["convex/_generated/**"]
+    },
+    "typecheck-go": {
+      "dependsOn": ["codegen", "^typecheck-go"]
+    },
+    "format": {},
+    "lint": {},
+    "//#test": {}
+  }
+}
