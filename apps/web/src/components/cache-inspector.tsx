@@ -1,93 +1,138 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+"use no memo";
+
+import { type Query, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useReducer } from "react";
+
+interface CacheEntry {
+  queryHash: string;
+  functionName: string;
+  args: unknown;
+  status: string;
+  fetchStatus: string;
+  observerCount: number;
+  hasData: boolean;
+  dataUpdatedAt: number;
+  isStale: boolean;
+  staleTime: number;
+  gcTime: number;
+  data: unknown;
+}
+
+/** Snapshot a TanStack Query cache entry into a plain object. */
+function snapshotQuery(query: Query): CacheEntry {
+  const key = query.queryKey;
+  const state = query.state;
+  const options = query.options as { staleTime?: number; gcTime?: number };
+  return {
+    queryHash: query.queryHash,
+    functionName:
+      Array.isArray(key) && key.length > 1 ? String(key[1]) : query.queryHash,
+    args: Array.isArray(key) && key.length > 2 ? key[2] : null,
+    status: state.status,
+    fetchStatus: state.fetchStatus,
+    observerCount: query.getObserversCount(),
+    hasData: state.data !== undefined,
+    dataUpdatedAt: state.dataUpdatedAt,
+    isStale: query.isStale(),
+    staleTime: options.staleTime ?? 0,
+    gcTime: options.gcTime ?? 300_000,
+    data: state.data,
+  };
+}
 
 /**
  * @description Displays real-time TanStack Query cache state for all Convex queries.
- * Shows query key, status, fetch status, data age, observer count, staleTime, gcTime,
- * and whether data exists. Updates every 500ms.
- *
- * Use this alongside React Query Devtools to confirm subscription/cache behavior.
+ * Uses cache.subscribe() to react to changes (immune to React Compiler memoization)
+ * plus a 1s interval for live timestamp updates.
  */
 export function CacheInspector() {
   const queryClient = useQueryClient();
-  const [, setTick] = useState(0);
+  const [, forceUpdate] = useReducer((x: number) => x + 1, 0);
 
-  // Force re-render every 500ms to show live timestamps
+  // Re-render on any cache event (deferred to avoid setState-during-render)
   useEffect(() => {
-    const interval = setInterval(() => setTick((t) => t + 1), 500);
+    const cache = queryClient.getQueryCache();
+    let pending: ReturnType<typeof setTimeout> | null = null;
+    const unsubscribe = cache.subscribe(() => {
+      if (pending) return;
+      pending = setTimeout(() => {
+        pending = null;
+        forceUpdate();
+      }, 50);
+    });
+    return () => {
+      unsubscribe();
+      if (pending) clearTimeout(pending);
+    };
+  }, [queryClient]);
+
+  // Also tick every 1s to keep data age / timestamps live
+  useEffect(() => {
+    const interval = setInterval(forceUpdate, 1000);
     return () => clearInterval(interval);
   }, []);
 
-  const queryCache = queryClient.getQueryCache();
-  const queries = queryCache.getAll().filter((q) => {
-    const key = q.queryKey;
-    return Array.isArray(key) && key[0] === "convexQuery";
-  });
+  const entries = queryClient
+    .getQueryCache()
+    .getAll()
+    .filter((q) => {
+      const key = q.queryKey;
+      return Array.isArray(key) && key[0] === "convexQuery";
+    })
+    .map(snapshotQuery);
+
+  const now = Date.now();
 
   return (
     <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-4 text-sm text-zinc-200">
       <h3 className="mb-3 text-base font-semibold text-white">
-        Cache Inspector — Convex Queries ({queries.length})
+        Cache Inspector — Convex Queries ({entries.length})
       </h3>
 
-      {queries.length === 0 && (
+      {entries.length === 0 && (
         <p className="text-zinc-500">No Convex queries in cache.</p>
       )}
 
       <div className="space-y-3">
-        {queries.map((query) => {
-          const state = query.state;
-          const observerCount = query.getObserversCount();
-          const dataUpdatedAt = state.dataUpdatedAt;
-          const ageMs = dataUpdatedAt ? Date.now() - dataUpdatedAt : null;
-          const hasData = state.data !== undefined;
-          const queryKey = query.queryKey;
-          const options = query.options;
-
-          // Extract readable name from query key
-          const functionName =
-            Array.isArray(queryKey) && queryKey.length > 1
-              ? String(queryKey[1])
-              : query.queryHash;
-          const args =
-            Array.isArray(queryKey) && queryKey.length > 2
-              ? queryKey[2]
-              : null;
+        {entries.map((entry) => {
+          const ageMs = entry.dataUpdatedAt
+            ? now - entry.dataUpdatedAt
+            : null;
 
           return (
             <div
-              key={query.queryHash}
+              key={entry.queryHash}
               className="rounded border border-zinc-700 bg-zinc-800 p-3"
             >
               <div className="mb-2 flex items-center gap-2">
                 <span className="font-mono text-xs text-blue-400">
-                  {functionName}
+                  {entry.functionName}
                 </span>
-                {args && (
+                {entry.args && (
                   <span className="font-mono text-xs text-zinc-500">
-                    {JSON.stringify(args)}
+                    {JSON.stringify(entry.args)}
                   </span>
                 )}
               </div>
 
               <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-                <Row label="Status" value={state.status} color={statusColor(state.status)} />
-                <Row label="Fetch Status" value={state.fetchStatus} color={fetchStatusColor(state.fetchStatus)} />
-                <Row label="Observers" value={String(observerCount)} color={observerCount > 0 ? "text-green-400" : "text-yellow-400"} />
-                <Row label="Has Data" value={hasData ? "yes" : "no"} color={hasData ? "text-green-400" : "text-red-400"} />
+                <Row label="Status" value={entry.status} color={statusColor(entry.status)} />
+                <Row label="Fetch Status" value={entry.fetchStatus} color={fetchStatusColor(entry.fetchStatus)} />
+                <Row label="Observers" value={String(entry.observerCount)} color={entry.observerCount > 0 ? "text-green-400" : "text-yellow-400"} />
+                <Row label="Has Data" value={entry.hasData ? "yes" : "no"} color={entry.hasData ? "text-green-400" : "text-red-400"} />
                 <Row label="Data Age" value={ageMs !== null ? formatMs(ageMs) : "—"} />
-                <Row label="Is Stale" value={query.isStale() ? "yes" : "no"} color={query.isStale() ? "text-yellow-400" : "text-green-400"} />
-                <Row label="staleTime" value={formatMs((options as { staleTime?: number }).staleTime ?? 0)} />
-                <Row label="gcTime" value={formatMs((options as { gcTime?: number }).gcTime ?? 300_000)} />
+                <Row label="Is Stale" value={entry.isStale ? "yes" : "no"} color={entry.isStale ? "text-yellow-400" : "text-green-400"} />
+                <Row label="staleTime" value={formatMs(entry.staleTime)} />
+                <Row label="gcTime" value={formatMs(entry.gcTime)} />
               </div>
 
-              {hasData && (
+              {entry.hasData && (
                 <details className="mt-2">
                   <summary className="cursor-pointer text-xs text-zinc-500 hover:text-zinc-300">
                     Show data
                   </summary>
                   <pre className="mt-1 max-h-32 overflow-auto rounded bg-zinc-950 p-2 font-mono text-xs text-zinc-400">
-                    {JSON.stringify(state.data, null, 2)}
+                    {JSON.stringify(entry.data, null, 2)}
                   </pre>
                 </details>
               )}

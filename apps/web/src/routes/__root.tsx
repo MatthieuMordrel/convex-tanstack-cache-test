@@ -28,9 +28,9 @@ export const Route = createRootRoute({
           </div>
 
           {/* Diagnostic sidebar */}
-          <div className="w-96 shrink-0 space-y-4">
-            <CacheInspector />
+          <div className="w-[36rem] shrink-0 space-y-4">
             <EventLog />
+            <CacheInspector />
           </div>
         </div>
       </div>

@@ -32,12 +32,12 @@ declare module "@tanstack/react-router" {
 const rootElement = document.getElementById("app");
 if (rootElement && !rootElement.innerHTML) {
   const root = ReactDOM.createRoot(rootElement);
+  // StrictMode disabled intentionally — its double mount/unmount adds
+  // spurious OBS+/OBS− pairs that obscure the real subscription lifecycle.
   root.render(
-    <StrictMode>
-      <ConvexProvider client={convex}>
-        <RouterProvider router={router} />
-      </ConvexProvider>
-    </StrictMode>
+    <ConvexProvider client={convex}>
+      <RouterProvider router={router} />
+    </ConvexProvider>
   );
 }
 
