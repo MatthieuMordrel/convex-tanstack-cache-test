@@ -9,11 +9,17 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as TypesafetyRouteImport } from './routes/typesafety'
 import { Route as EmptyRouteImport } from './routes/empty'
 import { Route as CounterRouteImport } from './routes/counter'
 import { Route as ChannelRouteImport } from './routes/channel'
 import { Route as IndexRouteImport } from './routes/index'
 
+const TypesafetyRoute = TypesafetyRouteImport.update({
+  id: '/typesafety',
+  path: '/typesafety',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EmptyRoute = EmptyRouteImport.update({
   id: '/empty',
   path: '/empty',
@@ -40,12 +46,14 @@ export interface FileRoutesByFullPath {
   '/channel': typeof ChannelRoute
   '/counter': typeof CounterRoute
   '/empty': typeof EmptyRoute
+  '/typesafety': typeof TypesafetyRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/channel': typeof ChannelRoute
   '/counter': typeof CounterRoute
   '/empty': typeof EmptyRoute
+  '/typesafety': typeof TypesafetyRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +61,14 @@ export interface FileRoutesById {
   '/channel': typeof ChannelRoute
   '/counter': typeof CounterRoute
   '/empty': typeof EmptyRoute
+  '/typesafety': typeof TypesafetyRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/channel' | '/counter' | '/empty'
+  fullPaths: '/' | '/channel' | '/counter' | '/empty' | '/typesafety'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/channel' | '/counter' | '/empty'
-  id: '__root__' | '/' | '/channel' | '/counter' | '/empty'
+  to: '/' | '/channel' | '/counter' | '/empty' | '/typesafety'
+  id: '__root__' | '/' | '/channel' | '/counter' | '/empty' | '/typesafety'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,10 +76,18 @@ export interface RootRouteChildren {
   ChannelRoute: typeof ChannelRoute
   CounterRoute: typeof CounterRoute
   EmptyRoute: typeof EmptyRoute
+  TypesafetyRoute: typeof TypesafetyRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/typesafety': {
+      id: '/typesafety'
+      path: '/typesafety'
+      fullPath: '/typesafety'
+      preLoaderRoute: typeof TypesafetyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/empty': {
       id: '/empty'
       path: '/empty'
@@ -107,6 +124,7 @@ const rootRouteChildren: RootRouteChildren = {
   ChannelRoute: ChannelRoute,
   CounterRoute: CounterRoute,
   EmptyRoute: EmptyRoute,
+  TypesafetyRoute: TypesafetyRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

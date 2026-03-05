@@ -4,18 +4,21 @@ import { useEffect, useRef, useState } from "react";
 interface LogEntry {
   time: number;
   event: string;
-  queryKey: string;
+  functionName: string;
+  args: string;
   detail?: string;
 }
 
 /**
  * @description Logs TanStack Query cache events in real-time.
  * Shows the exact lifecycle the Convex adapter hooks into.
+ * Some less-common TanStack internal events can also appear; long event names
+ * are truncated in the badge and fully explained via hover tooltip.
  */
 export function EventLog() {
   const queryClient = useQueryClient();
   const [entries, setEntries] = useState<LogEntry[]>([]);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const cache = queryClient.getQueryCache();
@@ -30,7 +33,8 @@ export function EventLog() {
       const entry: LogEntry = {
         time: Date.now(),
         event: event.type,
-        queryKey: `${functionName}${args ? ` ${args}` : ""}`,
+        functionName,
+        args,
       };
 
       // Add observer count for observer events
@@ -55,27 +59,35 @@ export function EventLog() {
     return unsubscribe;
   }, [queryClient]);
 
-  // Auto-scroll to bottom
+  /**
+   * Keep the internal log list pinned to latest events without scrolling
+   * the entire page viewport.
+   */
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    const listElement = listRef.current;
+    if (!listElement) return;
+    listElement.scrollTo({
+      top: listElement.scrollHeight,
+      behavior: "smooth",
+    });
   }, [entries.length]);
 
   return (
-    <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-4 text-sm text-zinc-200">
-      <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-base font-semibold text-white">
+    <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-3 text-xs text-zinc-200">
+      <div className="mb-2 flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-white">
           Event Log ({entries.length})
         </h3>
         <button
           onClick={() => setEntries([])}
-          className="rounded bg-zinc-700 px-2 py-1 text-xs hover:bg-zinc-600"
+          className="rounded bg-zinc-700 px-1.5 py-0.5 text-[11px] hover:bg-zinc-600"
         >
           Clear
         </button>
       </div>
 
       {/* Legend */}
-      <div className="mb-3 grid grid-cols-2 gap-x-4 gap-y-1.5 rounded bg-zinc-800/50 p-3 text-xs">
+      <div className="mb-2 grid grid-cols-2 gap-x-3 gap-y-1 rounded bg-zinc-800/50 p-2 text-[11px]">
         <LegendItem color="bg-green-400" label="ADDED" desc="Cache entry created + Convex WebSocket subscription opened" />
         <LegendItem color="bg-red-400" label="REMOVED" desc="Cache evicted + subscription dropped (gcTime expired)" />
         <LegendItem color="bg-cyan-400" label="OBS +" desc="A useQuery() hook mounted (component rendered)" />
@@ -83,8 +95,14 @@ export function EventLog() {
         <LegendItem color="bg-purple-400" label="UPDATED" desc="Cache data changed (Convex pushed new data via WebSocket)" />
         <LegendItem color="bg-zinc-400" label="OBS RESULT" desc="Observer received updated query result from cache" />
       </div>
+      <p className="mb-2 text-[11px] text-zinc-500">
+        Some internal TanStack events are not listed above. Long event labels are truncated with <code>...</code>; hover a row for details.
+      </p>
 
-      <div className="max-h-[28rem] overflow-y-auto font-mono text-sm">
+      <div
+        ref={listRef}
+        className="max-h-112 overflow-auto font-mono text-xs [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+      >
         {entries.length === 0 && (
           <p className="text-zinc-500">
             No events yet. Navigate between pages to see cache lifecycle events.
@@ -92,34 +110,40 @@ export function EventLog() {
         )}
         {entries.map((entry, i) => (
           <div
-            key={i}
-            className={`group relative flex items-start gap-3 border-l-2 py-2 pl-3 ${eventBorderColor(entry.event)} ${i < entries.length - 1 ? "border-b border-b-zinc-800/50" : ""}`}
+            key={`${entry.time}-${entry.event}-${entry.functionName}-${entry.args}`}
+            className={`relative flex items-start gap-2 border-l-2 py-1.5 pl-2 ${eventBorderColor(entry.event)} ${i < entries.length - 1 ? "border-b border-b-zinc-800/50" : ""}`}
           >
-            <span className="shrink-0 tabular-nums text-zinc-500">
+            <span className="shrink-0 tabular-nums text-[11px] text-zinc-500">
               {new Date(entry.time).toLocaleTimeString("en-US", {
                 hour12: false,
               })}
             </span>
-            <span
-              className={`inline-flex min-w-[7rem] items-center gap-1.5 rounded px-1.5 py-0.5 font-semibold ${eventBadgeClass(entry.event)}`}
-            >
-              <span className={`inline-block h-2 w-2 rounded-full ${eventDotColor(entry.event)}`} />
-              {eventLabel(entry.event)}
-            </span>
-            <div className="flex flex-col gap-0.5">
-              <span className="text-blue-300">{entry.queryKey}</span>
-              {entry.detail && (
-                <span className="text-xs text-zinc-500">{entry.detail}</span>
-              )}
-            </div>
+            <div className="group relative shrink-0">
+              <span
+                className={`inline-flex min-w-24 items-center gap-1 rounded px-1 py-0.5 text-[11px] font-semibold ${eventBadgeClass(entry.event)}`}
+              >
+                <span className={`inline-block h-1.5 w-1.5 rounded-full ${eventDotColor(entry.event)}`} />
+                <span className="max-w-24 truncate">{eventLabel(entry.event)}</span>
+              </span>
 
-            {/* Tooltip on hover */}
-            <div className="pointer-events-none absolute left-0 top-full z-10 mt-1 hidden w-72 rounded border border-zinc-600 bg-zinc-800 px-3 py-2 text-xs font-normal text-zinc-300 shadow-lg group-hover:block">
-              {eventDescription(entry.event)}
+              {/* Tooltip on badge hover only */}
+              <div className="pointer-events-none absolute left-0 top-full z-10 mt-1 hidden w-72 rounded border border-zinc-600 bg-zinc-800 px-3 py-2 text-xs font-normal text-zinc-300 shadow-lg group-hover:block">
+                {eventDescription(entry.event)}
+              </div>
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <span className="break-all text-blue-300">{entry.functionName}</span>
+              {entry.args && (
+                <span className="break-all text-[11px] text-zinc-400">
+                  args: {entry.args}
+                </span>
+              )}
+              {entry.detail && (
+                <span className="text-[11px] text-zinc-500">{entry.detail}</span>
+              )}
             </div>
           </div>
         ))}
-        <div ref={bottomRef} />
       </div>
     </div>
   );
@@ -152,6 +176,8 @@ function eventLabel(event: string) {
       return "UPDATED";
     case "observerResultsUpdated":
       return "OBS RESULT";
+    case "observerOptionsUpdated":
+      return "OBS OPT UPDATED";
     default:
       return event.toUpperCase();
   }
@@ -172,6 +198,8 @@ function eventDescription(event: string) {
       return "The cache data was updated. For Convex queries, this means the server pushed new data through the WebSocket subscription (e.g. someone sent a message, incremented a counter).";
     case "observerResultsUpdated":
       return "An observer received the latest query result from the cache. This fires after the cache is updated and the observer's component is about to re-render with the new data. Mostly noise — safe to ignore.";
+    case "observerOptionsUpdated":
+      return "Observer options changed (for example, query options updated after a re-render). Usually informational and not directly related to Convex subscription lifecycle.";
     default:
       return `Internal TanStack Query event: ${event}`;
   }
@@ -191,6 +219,8 @@ function eventBadgeClass(event: string) {
     case "updated":
       return "bg-purple-950 text-purple-400";
     case "observerResultsUpdated":
+      return "bg-zinc-800 text-zinc-400";
+    case "observerOptionsUpdated":
       return "bg-zinc-800 text-zinc-400";
     default:
       return "bg-zinc-800 text-zinc-400";
@@ -212,6 +242,8 @@ function eventDotColor(event: string) {
       return "bg-purple-400";
     case "observerResultsUpdated":
       return "bg-zinc-400";
+    case "observerOptionsUpdated":
+      return "bg-zinc-400";
     default:
       return "bg-zinc-400";
   }
@@ -231,6 +263,8 @@ function eventBorderColor(event: string) {
     case "updated":
       return "border-l-purple-500";
     case "observerResultsUpdated":
+      return "border-l-zinc-600";
+    case "observerOptionsUpdated":
       return "border-l-zinc-600";
     default:
       return "border-l-zinc-600";

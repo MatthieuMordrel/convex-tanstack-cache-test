@@ -20,6 +20,7 @@
     "typecheck-go": "tsgo --noEmit"
   },
   "dependencies": {
-    "convex": "catalog:"
+    "convex": "catalog:",
+    "convex-helpers": "^0.1.114"
   }
 }

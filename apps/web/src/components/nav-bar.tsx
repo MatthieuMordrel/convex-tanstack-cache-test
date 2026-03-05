@@ -20,6 +20,7 @@ export function NavBar() {
           #random
         </NavLink>
         <NavLink to="/counter">Counter</NavLink>
+        <NavLink to="/typesafety">Typesafety Lab</NavLink>
         <NavLink to="/empty">Empty Page</NavLink>
       </div>
     </nav>

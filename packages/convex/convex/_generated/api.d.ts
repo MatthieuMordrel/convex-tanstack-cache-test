@@ -10,6 +10,8 @@
 
 import type * as counters from "../counters.js";
 import type * as messages from "../messages.js";
+import type * as typesafetyLab from "../typesafetyLab.js";
+import type * as typesafetyLabHelpers from "../typesafetyLabHelpers.js";
 
 import type {
   ApiFromModules,
@@ -20,6 +22,8 @@ import type {
 declare const fullApi: ApiFromModules<{
   counters: typeof counters;
   messages: typeof messages;
+  typesafetyLab: typeof typesafetyLab;
+  typesafetyLabHelpers: typeof typesafetyLabHelpers;
 }>;
 
 /**

@@ -84,8 +84,8 @@ export function CacheInspector() {
   const now = Date.now();
 
   return (
-    <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-4 text-sm text-zinc-200">
-      <h3 className="mb-3 text-base font-semibold text-white">
+    <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-3 text-xs text-zinc-200">
+      <h3 className="mb-2 text-sm font-semibold text-white">
         Cache Inspector — Convex Queries ({entries.length})
       </h3>
 
@@ -93,7 +93,7 @@ export function CacheInspector() {
         <p className="text-zinc-500">No Convex queries in cache.</p>
       )}
 
-      <div className="space-y-3">
+      <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
         {entries.map((entry) => {
           const ageMs = entry.dataUpdatedAt
             ? now - entry.dataUpdatedAt
@@ -102,36 +102,36 @@ export function CacheInspector() {
           return (
             <div
               key={entry.queryHash}
-              className="rounded border border-zinc-700 bg-zinc-800 p-3"
+              className="rounded border border-zinc-700/80 bg-zinc-800/80 p-2"
             >
-              <div className="mb-2 flex items-center gap-2">
-                <span className="font-mono text-xs text-blue-400">
+              <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="font-mono text-[11px] text-blue-400">
                   {entry.functionName}
                 </span>
-                {entry.args && (
-                  <span className="font-mono text-xs text-zinc-500">
+                {entry.args !== null && entry.args !== undefined && (
+                  <span className="max-w-full truncate font-mono text-[11px] text-zinc-500">
                     {JSON.stringify(entry.args)}
                   </span>
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+              <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[11px]">
                 <Row label="Status" value={entry.status} color={statusColor(entry.status)} />
-                <Row label="Fetch Status" value={entry.fetchStatus} color={fetchStatusColor(entry.fetchStatus)} />
-                <Row label="Observers" value={String(entry.observerCount)} color={entry.observerCount > 0 ? "text-green-400" : "text-yellow-400"} />
-                <Row label="Has Data" value={entry.hasData ? "yes" : "no"} color={entry.hasData ? "text-green-400" : "text-red-400"} />
+                <Row label="Fetch" value={entry.fetchStatus} color={fetchStatusColor(entry.fetchStatus)} />
+                <Row label="Obs" value={String(entry.observerCount)} color={entry.observerCount > 0 ? "text-green-400" : "text-yellow-400"} />
+                <Row label="Data" value={entry.hasData ? "yes" : "no"} color={entry.hasData ? "text-green-400" : "text-red-400"} />
                 <Row label="Data Age" value={ageMs !== null ? formatMs(ageMs) : "—"} />
-                <Row label="Is Stale" value={entry.isStale ? "yes" : "no"} color={entry.isStale ? "text-yellow-400" : "text-green-400"} />
+                <Row label="Stale" value={entry.isStale ? "yes" : "no"} color={entry.isStale ? "text-yellow-400" : "text-green-400"} />
                 <Row label="staleTime" value={formatMs(entry.staleTime)} />
                 <Row label="gcTime" value={formatMs(entry.gcTime)} />
               </div>
 
               {entry.hasData && (
-                <details className="mt-2">
-                  <summary className="cursor-pointer text-xs text-zinc-500 hover:text-zinc-300">
+                <details className="mt-1.5">
+                  <summary className="cursor-pointer text-[11px] text-zinc-500 hover:text-zinc-300">
                     Show data
                   </summary>
-                  <pre className="mt-1 max-h-32 overflow-auto rounded bg-zinc-950 p-2 font-mono text-xs text-zinc-400">
+                  <pre className="mt-1 max-h-28 overflow-auto rounded bg-zinc-950 p-2 font-mono text-[11px] text-zinc-400">
                     {JSON.stringify(entry.data, null, 2)}
                   </pre>
                 </details>
@@ -148,7 +148,7 @@ function Row({ label, value, color }: { label: string; value: string; color?: st
   return (
     <>
       <span className="text-zinc-500">{label}</span>
-      <span className={color ?? "text-zinc-300"}>{value}</span>
+      <span className={`truncate ${color ?? "text-zinc-300"}`}>{value}</span>
     </>
   );
 }
