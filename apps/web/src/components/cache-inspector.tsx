@@ -41,9 +41,21 @@ function snapshotQuery(query: Query): CacheEntry {
 }
 
 /**
+ * Formats query args into a short inline string (truncated).
+ * @param args - Query arguments
+ * @param maxLen - Max length before truncation
+ */
+function formatArgs(args: unknown, maxLen = 32): string {
+  if (args === null || args === undefined) return "";
+  const s = JSON.stringify(args);
+  return s.length <= maxLen ? s : s.slice(0, maxLen - 2) + "…";
+}
+
+/**
  * @description Displays real-time TanStack Query cache state for all Convex queries.
  * Uses cache.subscribe() to react to changes (immune to React Compiler memoization)
  * plus a 1s interval for live timestamp updates.
+ * Compact layout: one line per query, expand for details.
  */
 export function CacheInspector() {
   const queryClient = useQueryClient();
@@ -84,59 +96,99 @@ export function CacheInspector() {
   const now = Date.now();
 
   return (
-    <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-3 text-xs text-zinc-200">
-      <h3 className="mb-2 text-sm font-semibold text-white">
-        Cache Inspector — Convex Queries ({entries.length})
+    <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-2.5 text-xs text-zinc-200">
+      <h3 className="mb-1.5 text-xs font-semibold text-white">
+        Cache ({entries.length})
       </h3>
 
       {entries.length === 0 && (
         <p className="text-zinc-500">No Convex queries in cache.</p>
       )}
 
-      <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
+      <div className="max-h-80 space-y-1 overflow-y-auto pr-1">
         {entries.map((entry) => {
           const ageMs = entry.dataUpdatedAt
             ? now - entry.dataUpdatedAt
             : null;
+          const argsStr = formatArgs(entry.args);
+          const ageStr = ageMs !== null ? formatMs(ageMs) : "—";
 
           return (
-            <div
-              key={entry.queryHash}
-              className="rounded border border-zinc-700/80 bg-zinc-800/80 p-2"
-            >
-              <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="font-mono text-[11px] text-blue-400">
-                  {entry.functionName}
-                </span>
-                {entry.args !== null && entry.args !== undefined && (
-                  <span className="max-w-full truncate font-mono text-[11px] text-zinc-500">
-                    {JSON.stringify(entry.args)}
+            <details key={entry.queryHash} className="group">
+              <summary className="cursor-pointer list-none rounded border border-zinc-700/60 bg-zinc-800/60 px-2 py-1 hover:border-zinc-600/60 [&::-webkit-details-marker]:hidden">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px]">
+                  <span className="font-mono font-medium text-blue-400">
+                    {entry.functionName}
                   </span>
+                  {argsStr && (
+                    <span className="truncate font-mono text-zinc-500">
+                      {argsStr}
+                    </span>
+                  )}
+                  <span className="text-zinc-600">·</span>
+                  <Label label="status">
+                    <Span color={statusColor(entry.status)}>
+                      {entry.status}
+                    </Span>
+                  </Label>
+                  <Label label="fetch">
+                    <Span color={fetchStatusColor(entry.fetchStatus)}>
+                      {entry.fetchStatus}
+                    </Span>
+                  </Label>
+                  <Label label="obs">
+                    <span
+                      className={
+                        entry.observerCount > 0
+                          ? "text-green-400"
+                          : "text-yellow-400"
+                      }
+                    >
+                      {entry.observerCount}
+                    </span>
+                  </Label>
+                  <Label label="data">
+                    <span
+                      className={
+                        entry.hasData ? "text-green-400" : "text-red-400"
+                      }
+                    >
+                      {entry.hasData ? "✓" : "✗"}
+                    </span>
+                  </Label>
+                  <Label label="age">
+                    <span className="text-zinc-400">{ageStr}</span>
+                  </Label>
+                  <Label label="stale">
+                    <span
+                      className={
+                        entry.isStale
+                          ? "text-yellow-400"
+                          : "text-green-400"
+                      }
+                    >
+                      {entry.isStale ? "yes" : "no"}
+                    </span>
+                  </Label>
+                </div>
+              </summary>
+              <div className="mt-1 rounded border border-zinc-700/60 bg-zinc-800/40 px-2 py-1.5 text-[10px]">
+                <div className="grid grid-cols-2 gap-x-3 gap-y-0.5">
+                  <Row label="staleTime" value={formatMs(entry.staleTime)} />
+                  <Row label="gcTime" value={formatMs(entry.gcTime)} />
+                </div>
+                {entry.hasData && (
+                  <details className="mt-1.5">
+                    <summary className="cursor-pointer text-zinc-500 hover:text-zinc-300">
+                      Show data
+                    </summary>
+                    <pre className="mt-1 max-h-24 overflow-auto rounded bg-zinc-950 p-1.5 font-mono text-zinc-400">
+                      {JSON.stringify(entry.data, null, 2)}
+                    </pre>
+                  </details>
                 )}
               </div>
-
-              <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[11px]">
-                <Row label="Status" value={entry.status} color={statusColor(entry.status)} />
-                <Row label="Fetch" value={entry.fetchStatus} color={fetchStatusColor(entry.fetchStatus)} />
-                <Row label="Obs" value={String(entry.observerCount)} color={entry.observerCount > 0 ? "text-green-400" : "text-yellow-400"} />
-                <Row label="Data" value={entry.hasData ? "yes" : "no"} color={entry.hasData ? "text-green-400" : "text-red-400"} />
-                <Row label="Data Age" value={ageMs !== null ? formatMs(ageMs) : "—"} />
-                <Row label="Stale" value={entry.isStale ? "yes" : "no"} color={entry.isStale ? "text-yellow-400" : "text-green-400"} />
-                <Row label="staleTime" value={formatMs(entry.staleTime)} />
-                <Row label="gcTime" value={formatMs(entry.gcTime)} />
-              </div>
-
-              {entry.hasData && (
-                <details className="mt-1.5">
-                  <summary className="cursor-pointer text-[11px] text-zinc-500 hover:text-zinc-300">
-                    Show data
-                  </summary>
-                  <pre className="mt-1 max-h-28 overflow-auto rounded bg-zinc-950 p-2 font-mono text-[11px] text-zinc-400">
-                    {JSON.stringify(entry.data, null, 2)}
-                  </pre>
-                </details>
-              )}
-            </div>
+            </details>
           );
         })}
       </div>
@@ -144,11 +196,36 @@ export function CacheInspector() {
   );
 }
 
-function Row({ label, value, color }: { label: string; value: string; color?: string }) {
+function Label({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <span className="flex items-center gap-1">
+      <span className="text-zinc-500">{label}:</span>
+      {children}
+    </span>
+  );
+}
+
+function Span({
+  children,
+  color,
+}: {
+  children: React.ReactNode;
+  color: string;
+}) {
+  return <span className={color}>{children}</span>;
+}
+
+function Row({ label, value }: { label: string; value: string }) {
   return (
     <>
       <span className="text-zinc-500">{label}</span>
-      <span className={`truncate ${color ?? "text-zinc-300"}`}>{value}</span>
+      <span className="text-zinc-300">{value}</span>
     </>
   );
 }
